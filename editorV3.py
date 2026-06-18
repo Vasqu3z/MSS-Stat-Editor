@@ -3103,26 +3103,26 @@ def loadChangesV4(path):
             if not re.search("^([01],){5}[01]$",used):
                 message=message+"corrupted traj data\n"
                 error=1
-            if not re.search("^(([0-9.]+,){13}[0-9.]+;){100}([0-9.]+,){13}[0-9.]+$",size):
+            if not re.search(r"^((-?[0-9]*\.?[0-9]+,){13}-?[0-9]*\.?[0-9]+;){100}(-?[0-9]*\.?[0-9]+,){13}-?[0-9]*\.?[0-9]+$",size):
                 message=message+"corrupted size data\n"
                 error=1
-            if not re.search("^(([0-9.]+,){4}[0-9.]+;){100}([0-9.]+,){4}[0-9.]+$",pitch):
+            if not re.search(r"^(([0-9]*\.?[0-9]+,){3}-?[0-9]*\.?[0-9]+,[0-9]*\.?[0-9]+;){100}([0-9]*\.?[0-9]+,){3}-?[0-9]*\.?[0-9]+,[0-9]*\.?[0-9]+$",pitch):
                 message=message+"corrupted pitching data\n"
                 error=1
-            if not re.search("^(([0-9.]+,){1}[0-9.]+;){42}([0-9.]+,){1}[0-9.]+$",speed):
+            if not re.search(r"^([0-9]*\.?[0-9]+,[0-9]*\.?[0-9]+;){42}[0-9]*\.?[0-9]+,[0-9]*\.?[0-9]+$",speed):
                 message=message+"corrupted speed data\n"
                 error=1
-            if not re.search("^(([0-9.]+,){40}[0-9.]+;){11}([0-9.]+,){40}[0-9.]+$",starsTeam):
+            if not re.search(r"^((-?[0-9]+,){40}-?[0-9]+;){11}(-?[0-9]+,){40}-?[0-9]+$",starsTeam):
                 message=message+"corrupted team stars data\n"
                 error=1
-            if not re.search("^(([0-9.]+,){3}[0-9.]+;){15}([0-9.]+,){3}[0-9.]+$",starBoost):
-                message=message+"corrupted team stars boost\n"
+            if not re.search(r"^([12],-?[0-9]*\.?[0-9]+,[0-9]+,[0-9]+;){15}([12],-?[0-9]*\.?[0-9]+,[0-9]+,[0-9]+)$",starBoost):
+                message=message+"corrupted star boost\n"
                 error=1
-            if not re.search("^(([0-9.]+,){1}[0-9.]+;){3}([0-9.]+,){1}[0-9.]+$",starHandicap):
-                message=message+"corrupted team star handicap\n"
+            if not re.search(r"^(-?[0-9]+,-?[0-9]*\.?[0-9]+;){3}-?[0-9]+,-?[0-9]*\.?[0-9]+$",starHandicap):
+                message=message+"corrupted team stars handicap\n"
                 error=1
-            if not re.search("^(([0-9.]+,){2}[0-9.]+;){1}([0-9.]+,){2}[0-9.]+$",handicapParams):
-                message=message+"corrupted team handicap params\n"
+            if not re.search(r"^([0-9]+,){2}[0-9]+;([0-9]+,){2}[0-9]+$",handicapParams):
+                message=message+"corrupted team stars handicap params\n"
                 error=1
             if error==1:
                 return(message)
@@ -3148,9 +3148,15 @@ def loadChangesV4(path):
                 for j in range(30):
                     changedStat[i][j]=int(s[j])
                 for j in range(14):
-                    changedSize[i][j]=int(z[j])
+                    try:
+                        changedSize[i][j]=int(z[j])
+                    except ValueError:
+                        changedSize[i][j]=float(z[j])
                 for j in range(5):
-                    changedPitching[i][j]=int(p[j])
+                    try:
+                        changedPitching[i][j]=int(p[j])
+                    except ValueError:
+                        changedPitching[i][j]=float(p[j])
                 if i<24:
                     t=trajs[i].split(",")
                     for j in range(25):
@@ -3161,23 +3167,32 @@ def loadChangesV4(path):
                 if i<43:
                     sp=speeds[i].split(",")
                     for j in range(2):
-                        changedSpeed[i][j]=float(sp[j])
+                        try:
+                            changedSpeed[i][j]=int(sp[j])
+                        except ValueError:
+                            changedSpeed[i][j]=float(sp[j])
                 if i<12:
                     st=starsTeams[i].split(",")
                     for j in range(41):
-                        changedStarsTeam[i][j]=float(st[j])
+                        changedStarsTeam[i][j]=int(st[j])
                 if i<16:
                     sb=starBoosts[i].split(",")
                     for j in range(4):
-                        changedStarBoost[i][j]=float(sb[j])
+                        try:
+                            changedStarBoost[i][j]=int(sb[j])
+                        except ValueError:
+                            changedStarBoost[i][j]=float(sb[j])
                 if i<4:
                     sh=starHandicaps[i].split(",")
                     for j in range(2):
-                        changedStarHandicap[i][j]=float(sh[j])
+                        try:
+                            changedStarHandicap[i][j]=int(sh[j])
+                        except ValueError:
+                            changedStarHandicap[i][j]=float(sh[j])
                 if i<2:
                     h=handicapParamss[i].split(",")
                     for j in range(3):
-                        changedHandicapParams[i][j]=float(h[j])
+                        changedHandicapParams[i][j]=int(h[j])
             changedTrajListUsed()
             trajDisplay(1)
             starBoostDisplay()
@@ -3659,6 +3674,7 @@ def loadCode():
                 l=line.rstrip("\n")
                 if not re.search(r"^[0-9a-fA-F]{8}\s[0-9a-fA-F]{8}$",l):
                     recapList.insert(tk.END,"unexpected gecko code (each line must be xxxxxxxx xxxxxxxx)\n")
+                    recapList.insert(tk.END,l+"\n")
                     recapList.configure(state="disabled")
                     return
                 code.append(line)
@@ -3746,6 +3762,124 @@ def loadCode():
     chemColor()
     recapList.insert(tk.END,"Gecko code loaded\n")
     recapList.configure(state="disabled")
+
+def patchMaker():
+    os.makedirs(GECKO_CODE_DIR, exist_ok=True)
+    path = filedialog.asksaveasfilename(
+        initialdir=os.path.abspath(GECKO_CODE_DIR),
+        title="Generate Patch Notes",
+        defaultextension=".txt",
+        filetypes=[("Text File", "*.txt"), ("All Files", "*.*")]
+    )
+    if not path:
+        log_recap("Patch note generation cancelled.")
+        return
+    try:
+        with open(path,"w", encoding="utf-8") as file:
+            file.write("Patch Notes\n")
+            changes=[]
+            first=0
+            for i in range(101):
+                for j in range(101):
+                    if changedChem[i][j]!=defaultChem[i][j]:
+                        changes.append([charList[j],changedChem[i][j]])
+                if len(changes)>0:
+                    if first==0:
+                        file.write("\nChem Changes\n\n")
+                        first=1
+                    for l in changes:
+                        file.write(charList[i] + [" anti-chem "," no chem "," chem "][l[1]] + l[0]+"\n")
+                    changes=[]
+            first=0
+            for i in range(101):
+                for j in range(30):
+                    if changedStat[i][j]!=defaultStat[i][j]:
+                        changes.append([defaultStat[i][j],changedStat[i][j],statsList[j]])
+                for j in range(14):
+                    if changedSize[i][j]!=defaultSize[i][j]:
+                        changes.append([defaultSize[i][j],changedSize[i][j],"hitbox "+sizeList[j]])
+                for j in range(5):
+                    if changedPitching[i][j]!=defaultPitching[i][j]:
+                        changes.append([defaultPitching[i][j],changedPitching[i][j],"pitching "+pitchingList[j]])
+                if len(changes)!=0:
+                    if first==0:
+                        file.write("\nStat Changes\n\n")
+                        first=1
+                    file.write(charList[i]+" :\n")
+                    for l in changes:
+                        file.write("   "+l[2]+" : "+str(l[0])+" --> "+str(l[1])+"\n")
+                    changes=[]
+            change=0
+            for i in range(24):
+                for j in range(25):
+                    if changedTraj[i][j]!=defaultTraj[i][j]:
+                        change=1
+                    if (i%4==3 and j==25):
+                        if change==1:
+                            changes.append(i//3)
+                            change=0
+            if len(changes)!=0:
+                file.write("\nTraj Changes\n\n")
+            for t in changes:
+                file.write(trajAllList[t]+"\n")
+            changes=[]
+            first=0
+            for i in range(43):
+                for j in range(2):
+                    if changedSpeed[i][j]!=defaultSpeed[i][j]:
+                        changes.append([defaultSpeed[i][j],changedSpeed[i][j],speedList[j]])
+                if len(changes)!=0:
+                    if first==0:
+                        file.write("\nSpeeds Changes\n\n")
+                        first=1
+                    file.write(str(i*10)+" :\n")
+                    for l in changes:
+                        file.write("   "+l[2]+" : "+str(l[0])+" --> "+str(l[1])+"\n")
+                    changes=[]
+            first=0
+            for i in range(12):
+                for j in range(41):
+                    if changedStarsTeam[i][j]!=defaultStarsTeam[i][j]:
+                        changes.append([defaultStarsTeam[i][j],changedStarsTeam[i][j],starEventsList[j]])
+                if len(changes)!=0:
+                    if first==0:
+                        file.write("\nStar Gain Changes\n\n")
+                        first=1
+                    file.write(teamList[i]+" :\n")
+                    for l in changes:
+                        file.write("   "+l[2]+" : "+str(l[0])+" --> "+str(l[1])+"\n")
+                    changes=[]
+            first=0
+            for i in range(4):
+                for j in range(2):
+                    if changedStarHandicap[i][j]!=defaultStarHandicap[i][j]:
+                        changes.append([defaultStarHandicap[i][j],changedStarHandicap[i][j],["Lead By","Multiply By"][j]])
+                if len(changes)!=0:
+                    if first==0:
+                        file.write("\nStar Gain Handicap Changes\n\n")
+                        first=1
+                    file.write(["1st","2nd","3rd","4th"][i]+" :\n")
+                    for l in changes:
+                        file.write("   "+l[2]+" : "+str(l[0])+" --> "+str(l[1])+"\n")
+                    changes=[]
+            first=0
+            for i in range(16):
+                for j in range(4):
+                    if changedStarBoost[i][j]!=defaultStarBoost[i][j]:
+                        changes.append([defaultStarBoost[i][j],changedStarBoost[i][j],starBoostList[j]])
+                if len(changes)!=0:
+                    if first==0:
+                        file.write("\nStar Boost Changes\n\n")
+                        first=1
+                    file.write(starBoostStatsList[i]+" :\n")
+                    for l in changes:
+                        file.write("   "+l[2]+" : "+str(l[0])+" --> "+str(l[1])+"\n")
+                    changes=[]
+        messagebox.showinfo("Patch Notes Generated", f"Patch notes saved to '{os.path.basename(path)}'")
+        log_recap("Patch Notes Generated")
+    except OSError as exc:
+        messagebox.showerror("Patch Note Error", f"An error occurred while generating patch notes:\n{exc}")
+        log_recap(f"Error generating patch notes: {exc}")
 
 #Wacky functions
 
@@ -5203,6 +5337,11 @@ geckoCodeLoaderFrame = tk.LabelFrame(geckoFrame, text="Gecko code loader")
 geckoCodeLoaderFrame.grid(row=4, column=0, columnspan=4)
 geckoCodeLoad = tk.Button(geckoCodeLoaderFrame, text="Load gecko code", width=18, command=loadCode)
 geckoCodeLoad.pack(padx=5,pady=5)
+
+geckoPatchNoteFrame = tk.LabelFrame(geckoFrame, text="Patch Note Maker")
+geckoPatchNoteFrame.grid(row=5, column=0, columnspan=4)
+geckoPatchButton = tk.Button(geckoPatchNoteFrame, text="Generate Patch Notes", width=18, command=patchMaker)
+geckoPatchButton.pack(padx=5,pady=5)
 
 #Wacky Stuff
 
