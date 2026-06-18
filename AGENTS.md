@@ -12,7 +12,6 @@ Python desktop application for editing character statistics and chemistry in Mar
 ## Key Files
 
 - `editorV3.py` — Main editor application
-- `editor-vasquez-beta.py` — Beta/development version with CLB-specific modifications
 
 ## Verification
 
