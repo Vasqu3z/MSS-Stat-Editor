@@ -3051,7 +3051,99 @@ def geckoPartExclude():
         geckoWarning.configure(text="Warning : gecko code too big, consider saving and selecting only the playing teams",fg="red")
     else :
         geckoWarning.configure(text="")
-        
+
+# Export for Slugout (CLB fork): Slugout bakes some values into main.dol from its own CSV files.
+# Everything Slugout cannot take stays in a leftover Gecko code: whole tables Slugout only partly covers,
+# the unknown stat, one-way or self chemistry, and hit trajectory and hit curve (Slugout only accepts
+# trajectory 0-2, and the two share one table).
+SLUGOUT_EXPORT_DIR = os.path.join(SAVE_ROOT_DIR, "slugout_export")
+SLUGOUT_STAT_NAMES = ['pitching arm', 'batting arm', 'character class', None, 'weight', 'captain',
+                      'star pitch', 'star swing', 'fielding ability', 'baserunning ability', 'slap size',
+                      'charge size', 'slap power', 'charge power', 'bunting', 'speed', 'outfield throwing',
+                      'fielding', 'displayed pitching', 'displayed batting', 'displayed fielding', 'dis speed',
+                      'curveball speed', 'charge pitch speed', 'curve', 'curse ball']
+SLUGOUT_TABLE_STATS = [("star pitch type", "Stat", 29), ("stamina", "Stat", 28),
+                       ("changeup speed mult", "Pitching", 3), ("changeup arc height", "Pitching", 4),
+                       ("body radius", "Size", 12), ("body height", "Size", 13)]
+SLUGOUT_STAR_BOOST_ROWS = ['Displayed pitching', 'curveball speed', 'fastball speed', 'curve', 'curse ball',
+                           'Displayed batting', 'slap power', 'charge power', 'slap contact', 'charge contact',
+                           'bunting', 'Displayed fielding', 'Displayed speed', 'fielding', 'throwing arm', 'speed']
+SLUGOUT_CHEM_WORDS = {0: "bad", 1: "neutral", 2: "good"}
+
+def slugoutExportFiles():
+    """{file name: text}: Slugout's bulk-import CSV files, the star boost file when star boosts changed,
+    and the leftover Gecko code for everything else."""
+    tables = {"Stat": changedStat, "Pitching": changedPitching, "Size": changedSize}
+    stats = ["character,section,field,value"]
+    for i in range(101):
+        for j, field in enumerate(SLUGOUT_STAT_NAMES):
+            if field:
+                stats.append(f"{charList[i]},stats,{field},{changedStat[i][j]}")
+        for field, table, j in SLUGOUT_TABLE_STATS:
+            stats.append(f"{charList[i]},table_stats,{field},{tables[table][i][j]}")
+    # Slugout sets both directions of a pair from one row; a reverse that differs stays in the Gecko code.
+    chem = ["character,partner,chemistry"]
+    for i in range(101):
+        for j in range(i + 1, 101):
+            chem.append(f"{charList[i]},{charList[j]},{SLUGOUT_CHEM_WORDS[changedChem[i][j]]}")
+    files = {"slugout_stats.csv": "\n".join(stats) + "\n", "slugout_chemistry.csv": "\n".join(chem) + "\n"}
+    if changedStarBoost != defaultStarBoost:
+        values = {name: {"add/mult": int(row[0]), "amount": float(row[1]), "min": int(row[2]), "max": int(row[3])}
+                  for name, row in zip(SLUGOUT_STAR_BOOST_ROWS, changedStarBoost)}
+        payload = {"format": "sluggers-league-gameplay", "version": 1, "values": {"star_boost": values}}
+        files["slugout_star_boost.slggameplay"] = json.dumps(payload, indent=2) + "\n"
+    # Leftover Gecko code: treat Slugout's values as stock for one run, so no code is made for them. Values are
+    # untouched, so a code block that crosses one of them still writes the real value. Then restore stock.
+    saved = [[r.copy() for r in t] for t in (defaultStat, defaultPitching, defaultSize, defaultChem, defaultStarBoost)]
+    try:
+        for i in range(101):
+            for j in [n for n, f in enumerate(SLUGOUT_STAT_NAMES) if f] + [28, 29]:
+                defaultStat[i][j] = changedStat[i][j]
+            for j in (3, 4):
+                defaultPitching[i][j] = changedPitching[i][j]
+            for j in (12, 13):
+                defaultSize[i][j] = changedSize[i][j]
+            for j in range(101):
+                if j == i:
+                    continue
+                if changedChem[i][j] == changedChem[min(i, j)][max(i, j)]:
+                    defaultChem[i][j] = changedChem[i][j]
+                else:  # Slugout writes the pair's value here, so a code must always put this one back
+                    defaultChem[i][j] = (changedChem[i][j] + 1) % 3
+        if "slugout_star_boost.slggameplay" in files:
+            for i in range(16):
+                defaultStarBoost[i][:] = changedStarBoost[i]
+        code = geckoGenerate(list(range(101)), 0)
+    finally:
+        for live, kept in zip((defaultStat, defaultPitching, defaultSize, defaultChem, defaultStarBoost), saved):
+            for i, row in enumerate(kept):
+                live[i][:] = row
+    files["leftover_gecko_code.txt"] = code + "\n" if code else ""
+    return files
+
+def slugoutExport():
+    files = slugoutExportFiles()
+    os.makedirs(SLUGOUT_EXPORT_DIR, exist_ok=True)
+    folder = filedialog.askdirectory(initialdir=os.path.abspath(SLUGOUT_EXPORT_DIR),
+                                     title="Folder for the Slugout files")
+    if not folder:
+        log_recap("Export for Slugout cancelled")
+        return
+    for name, text in files.items():
+        with open(os.path.join(folder, name), "w", encoding="utf-8", newline="\n") as file:
+            file.write(text)
+    code = files["leftover_gecko_code.txt"].strip()
+    geckoDisplay.configure(state="normal")
+    geckoDisplay.delete("0.0", tk.END)
+    geckoDisplay.insert(tk.END, code)
+    geckoDisplay.configure(state="disabled")
+    n = len(code.splitlines())
+    log_recap(f"Exported for Slugout to {folder}: " + ", ".join(files) + f" ({n} leftover Gecko lines)")
+    if n > 380:
+        geckoWarning.configure(text="Warning : leftover gecko code too big", fg="red")
+    else:
+        geckoWarning.configure(text="")
+
 def geckoCopy():
     global clipboard_cache
     text = geckoDisplay.get("1.0", tk.END).strip()
@@ -5523,6 +5615,8 @@ geckoGeneratePart = tk.Button(geckoGenerateFrame, text="Generate for selection",
 geckoGeneratePart.grid(row=0, column=1, padx=5, pady=5)
 geckoGeneratePartExclude = tk.Button(geckoGenerateFrame, text="Generate for selection (rest is vanilla)", command= geckoPartExclude)
 geckoGeneratePartExclude.grid(row=0, column=2, padx=5, pady=5)
+geckoSlugoutExport = tk.Button(geckoGenerateFrame, text="Export for Slugout", command=slugoutExport)
+geckoSlugoutExport.grid(row=0, column=3, padx=5, pady=5)
 geckoWarningFrame = tk.Frame(geckoFrame)
 geckoWarningFrame.grid(row=1, column=0, columnspan=4)
 geckoWarning = tk.Label(geckoWarningFrame, text="")
