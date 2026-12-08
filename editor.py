@@ -89,12 +89,12 @@ statsList = ["pitching arm","batting arm","character class","???","weight",
              "charge power","bunting","speed","outfield throwing","fielding",
              "displayed pitching","displayed batting","displayed fielding",
              "dis speed","curveball speed","charge pitch speed","curve",
-             "NOT stamina","traj","hit curve","stamina","star pitch type"]
+             "curse ball","traj","hit curve","stamina","star pitch type"]
 trajAllList = ["Medium","High","Low","Group 3","Group 4","Group 5"]
 trajUsed = [1,1,1,0,0,0]
 trajList = ["Medium","High","Low"]
-sizeList = ["Gameplay","Select Screens","regular","facing away","???","height",
-            "???","???","dive","???","jump","???","width","height"]
+sizeList = ["Gameplay","Select Screens","regular","facing away","safer catch","height",
+            "reach up threshold","??? (height)","dive","line drive dive height","jump","??? (regular)","width","height"]
 speedList = ["Baserunning","Fielding"]
 teamList = ["Fireballs","Knights","Wilds","Monkeys","Monarchs","Flowers",
             "Eggs","Monsters","Muscles","Spitballs","Bows","Rookies"]
@@ -107,7 +107,7 @@ starEventsList = ["single","double","triple","ground rule double","???",
                  "strike","out (any)","???","???","???","???","???","???","???"]
 
 starBoostStatsList = ["displayed Pitching","curveball speed","fastball speed",
-                      "curve","??? (Pitch)","displayed batting","slap power",
+                      "curve","curse ball","displayed batting","slap power",
                       "charge power","slap contact","charge contact","bunting",
                       "displayed fielding","displayed speed","fielding","throwing arm","speed"]
 starBoostList = ["add/mult","amount","min","max"]
@@ -1815,7 +1815,7 @@ def resetStats():
                 message=message+" "+pitchingList[i-30]+","
             for j in range(index,index+size):
                 player=charList.index(comboList[j].lstrip())
-                if i<0:
+                if i<30:
                     changedStat[player][i]=defaultStat[player][i]
                 else:
                     changedPitching[player][i-30]=defaultPitching[player][i-30]
@@ -1863,7 +1863,7 @@ def resetStatsE():
             else:
                 message=message+" "+pitchingList[i-30]+","
             for j in range(101):
-                if i<0:
+                if i<30:
                     changedStat[j][i]=defaultStat[j][i]
                 else:
                     changedPitching[j][i-30]=defaultPitching[j][i-30]
@@ -2820,11 +2820,15 @@ def geckoGenerate(listPlayers,exclude):
     Lv = resetCount(6483572,Lv.copy())
     
     for i in range(16):#star boost
-        for j in range(2):
-            stat=float2Hex(changedStarBoost[i][j])
-            default=float2Hex(defaultStarBoost[i][j])
-            for n in range(4):
-                Lv = advanceCount(stat[n*2:n*2+2], default[n*2:n*2+2], baseStarBoost+i*12+j*4+n, Lv.copy(),1)
+        #bytes 0-3: operation type (int), bytes 4-7: multiplier (float), bytes 8-11: two shorts
+        stat=int2Hex(changedStarBoost[i][0]).zfill(8)
+        default=int2Hex(defaultStarBoost[i][0]).zfill(8)
+        for n in range(4):
+            Lv = advanceCount(stat[n*2:n*2+2], default[n*2:n*2+2], baseStarBoost+i*12+n, Lv.copy(),1)
+        stat=float2Hex(changedStarBoost[i][1])
+        default=float2Hex(defaultStarBoost[i][1])
+        for n in range(4):
+            Lv = advanceCount(stat[n*2:n*2+2], default[n*2:n*2+2], baseStarBoost+i*12+4+n, Lv.copy(),1)
         for j in range(2,4):
             stat=int2Hex(changedStarBoost[i][j])
             default=int2Hex(defaultStarBoost[i][j])
@@ -3627,18 +3631,18 @@ def simpleCodeLoad(address,code):
         changedSize[q][qr]=hex2Float(s)
         
     elif address>=starbooststart and address<=starboostend:
-        q=(address-sizescalestart)//12
-        r=(address-sizescalestart)%12
+        q=(address-starbooststart)//12
+        r=(address-starbooststart)%12
         if r==3:
-            changedStarBoost[q][0]==code
+            changedStarBoost[q][0]=code
         elif r in range(4,8):
             s=float2Hex(changedStarBoost[q][1])
             s=s[0:2*(r-4)]+hex(code).lstrip("0x").zfill(2)+s[2*(r-4)+2:]
             changedStarBoost[q][1]=hex2Float(s)
         elif r>7:
-            s=int2Hex(changedStarsTeam[q][r//2-2])
+            s=int2Hex(changedStarBoost[q][r//2-2])
             s=s[0:2*(r%2)]+hex(code).lstrip("0x").zfill(2)+s[2*(r%2)+2:]
-            changedStarsTeam[q][r//2-2]=hex2Int(s)
+            changedStarBoost[q][r//2-2]=hex2Int(s)
     
     elif address>=statstart and address<=statend:
         q=(address-statstart)//142
@@ -3974,7 +3978,10 @@ def computeHitboxValue():
             e=1
         e=e+err
         if e==0:
-            r=str(round(float(size)*float(s)*0.01,4))
+            if i==9:
+                r=str(max(round(float(size)*float(s)*0.01,4),2.5))
+            else:
+                r=str(round(float(size)*float(s)*0.01,4))
         else:
             r="multiple"
         recap="hitboxRecap"+str(i)
@@ -4124,7 +4131,7 @@ def resetHitboxA():
     group=group.lstrip()+"'"
     if group[-2]!="s":
         group=group+"s"
-    recapList.insert(tk.END,group+" all stats reset\n")
+    recapList.insert(tk.END,group+" all hitbox reset\n")
     recapList.configure(state="disabled")
     hitboxDisplay(0)
 
@@ -5375,21 +5382,21 @@ checkHitbox2 = tk.Checkbutton(hitboxRadiusFrame, text="Regular :", anchor=tk.W, 
 checkHitbox2.grid(row=0,column=0,sticky=tk.EW)
 checkHitbox3 = tk.Checkbutton(hitboxRadiusFrame, text="Facing away :", anchor=tk.W, command=partial(hitboxCheckButton,"3"))
 checkHitbox3.grid(row=1,column=0,sticky=tk.EW)
-checkHitbox4 = tk.Checkbutton(hitboxRadiusFrame, text="???", anchor=tk.W, command=partial(hitboxCheckButton,"4"))
+checkHitbox4 = tk.Checkbutton(hitboxRadiusFrame, text="Safer catch", anchor=tk.W, command=partial(hitboxCheckButton,"4"))
 checkHitbox4.grid(row=2,column=0,sticky=tk.EW)
 checkHitbox5 = tk.Checkbutton(hitboxRadiusFrame, text="Height :", anchor=tk.W, command=partial(hitboxCheckButton,"5"))
 checkHitbox5.grid(row=3,column=0,sticky=tk.EW)
-checkHitbox6 = tk.Checkbutton(hitboxRadiusFrame, text="???", anchor=tk.W, command=partial(hitboxCheckButton,"6"))
+checkHitbox6 = tk.Checkbutton(hitboxRadiusFrame, text="Reach up threshold", anchor=tk.W, command=partial(hitboxCheckButton,"6"))
 checkHitbox6.grid(row=4,column=0,sticky=tk.EW)
-checkHitbox7 = tk.Checkbutton(hitboxRadiusFrame, text="???", anchor=tk.W, command=partial(hitboxCheckButton,"7"))
+checkHitbox7 = tk.Checkbutton(hitboxRadiusFrame, text="??? (height)", anchor=tk.W, command=partial(hitboxCheckButton,"7"))
 checkHitbox7.grid(row=5,column=0,sticky=tk.EW)
 checkHitbox8 = tk.Checkbutton(hitboxRadiusFrame, text="Dive :", anchor=tk.W, command=partial(hitboxCheckButton,"8"))
 checkHitbox8.grid(row=6,column=0,sticky=tk.EW)
-checkHitbox9 = tk.Checkbutton(hitboxRadiusFrame, text="???", anchor=tk.W, command=partial(hitboxCheckButton,"9"))
+checkHitbox9 = tk.Checkbutton(hitboxRadiusFrame, text="Line drive dive height", anchor=tk.W, command=partial(hitboxCheckButton,"9"))
 checkHitbox9.grid(row=7,column=0,sticky=tk.EW)
 checkHitbox10 = tk.Checkbutton(hitboxRadiusFrame, text="Jump :", anchor=tk.W, command=partial(hitboxCheckButton,"10"))
 checkHitbox10.grid(row=8,column=0,sticky=tk.EW)
-checkHitbox11 = tk.Checkbutton(hitboxRadiusFrame, text="???", anchor=tk.W, command=partial(hitboxCheckButton,"11"))
+checkHitbox11 = tk.Checkbutton(hitboxRadiusFrame, text="??? (regular)", anchor=tk.W, command=partial(hitboxCheckButton,"11"))
 checkHitbox11.grid(row=9,column=0,sticky=tk.EW)
 checkHitbox12 = tk.Checkbutton(hitboxHitboxFrame, text="Width :", anchor=tk.W, command=partial(hitboxCheckButton,"12"))
 checkHitbox12.grid(row=0,column=0,sticky=tk.EW)

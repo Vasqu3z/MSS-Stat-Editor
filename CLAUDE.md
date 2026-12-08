@@ -11,7 +11,7 @@ Python desktop application for editing character statistics and chemistry in Mar
 
 ## Key Files
 
-- `editorV3.py` — Main editor application
+- `editor.py` — Main editor application
 
 ## Verification
 
